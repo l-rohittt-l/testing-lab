@@ -1,0 +1,51 @@
+# Compiled class files
+*.class
+
+# JAR files
+*.jar
+*.war
+*.ear
+
+# Maven build output
+target/
+
+# Eclipse project files
+.classpath
+.project
+.settings/
+.metadata/
+bin/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# VS Code
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Log files
+*.log
+
+# Selenium / WebDriver binaries
+chromedriver
+chromedriver.exe
+geckodriver
+geckodriver.exe
+
+# TestNG output
+test-output/
+
+# Cucumber reports
+cucumber-reports/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
