@@ -1,0 +1,11 @@
+<suite name="SauceDemoSuite">
+
+ <test name="LoginTest" parallel="methods" thread-count="3">
+
+  <classes>
+   <class name="tests.LoginTest"/>
+  </classes>
+
+ </test>
+
+</suite>

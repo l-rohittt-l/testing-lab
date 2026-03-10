@@ -1,0 +1,2 @@
+Testing a demo file handling txt file.
+This line is written from Java program.
