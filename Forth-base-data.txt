@@ -1,0 +1,36 @@
+Continue with a strictly READ-ONLY inspection.
+
+Do not modify, stop, restart, disable, inject into, or otherwise alter Timescope or Windows.
+
+We have identified these files:
+
+C:\Program Files\Wipro\TimeScope\TimeScope.exe
+C:\Program Files\Wipro\TimeScope\TSSvc.exe
+
+Now determine whether TSSvc.exe is actually registered as a Windows service.
+
+Use only read-only Windows queries.
+
+Report:
+1. Whether a service exists whose executable path points to TSSvc.exe.
+2. Exact service name.
+3. Display name.
+4. Description.
+5. Current status.
+6. Startup type.
+7. Executable path.
+8. Service account, if safely available.
+9. Whether TimeScope.exe and TSSvc.exe are currently running.
+10. Their PIDs.
+
+Also retrieve the read-only file metadata for TimeScope.exe and TSSvc.exe:
+- Product name
+- Company/publisher
+- File version
+- Product version
+- Digital signature status
+- Signer
+
+Do not inspect or display credentials, tokens, or personal information.
+
+Before executing each command, explain what it reads and confirm that it makes no changes.
