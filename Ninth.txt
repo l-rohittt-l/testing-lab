@@ -1,0 +1,92 @@
+We now know that TSSvc.exe is a compressed .NET single-file bundle, so simple string scanning cannot conclusively reveal its application logic.
+
+Perform a STRICTLY READ-ONLY static analysis of:
+
+C:\Program Files\Wipro\TimeScope\TimeScope.exe
+
+Do NOT:
+- modify any files
+- execute TimeScope.exe for testing
+- stop/restart/suspend processes
+- attach a debugger
+- inject code
+- modify Registry/services/tasks
+- alter network traffic or network configuration
+- simulate keyboard/mouse input
+- change Timescope's behavior
+
+OBJECTIVE:
+
+Determine whether TimeScope.exe contains technical capabilities related to observing desktop/user activity.
+
+Inspect the bundled assemblies and metadata, paying particular attention to:
+
+1. Keyboard/mouse/input:
+- Windows.UI.Input
+- Windows.Devices.Input
+- keyboard
+- mouse
+- pointer
+- Raw Input
+
+2. Desktop/window state:
+- GetForegroundWindow
+- GetWindowText
+- GetLastInputInfo
+- GetCursorPos
+- foreground application
+- window/session APIs
+
+3. UI Automation:
+- System.Windows.Automation
+- UIAutomation
+- AutomationElement
+- AutomationFocusChanged
+- accessibility APIs
+
+4. Windows session state:
+- lock
+- unlock
+- logon
+- logoff
+- session changes
+
+5. Process/application monitoring:
+- Process.GetProcesses
+- foreground process
+- executable name
+- application usage
+
+6. Idle/activity:
+- idle
+- inactivity
+- activity
+- user activity
+- input activity
+- heartbeat
+
+7. Networking:
+Identify networking libraries and safely available metadata indicating whether TimeScope.exe can send activity/status information to a remote server.
+
+IMPORTANT:
+Do not treat the presence of a library or API as proof that it is actually used for activity tracking.
+
+Classify findings as:
+CONFIRMED
+STRONGLY INDICATED
+POSSIBLE
+UNKNOWN
+
+Answer specifically:
+
+A. Does TimeScope.exe have the capability to observe user input or desktop activity?
+
+B. Does it have the capability to identify the active/foreground application?
+
+C. Does it have the capability to detect idle, lock, or unlock state?
+
+D. Does it have networking capability suitable for reporting activity/status?
+
+E. Is there evidence that Timescope's "Active" state simply means "Windows is awake"?
+
+Do not display passwords, authentication tokens, cookies, or other sensitive information.
