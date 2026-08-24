@@ -1,0 +1,232 @@
+Updated todo list
+
+I'll now perform the full read-only static analysis of `TSSvc.exe`. All commands only read file bytes — nothing is modified, executed, or attached to.
+
+**Step 1:** Extract all readable ASCII strings (≥4 chars) from TSSvc.exe into a temp file for searching. 
+
+Ran terminal command: $path = "C:\Program Files\Wipro\TimeScope\TSSvc.exe"; $bytes = [System.IO.File]::ReadAllBytes($path); $sb = [System.Text.StringBuilder]::new(); $strings = [System.Collections.Generic.List[string]]::new(); foreach ($b in $bytes) { if ($b -ge 32 -and $b -le 126) { [void]$sb.Append([char]$b) } else { if ($sb.Length -ge 4) { $strings.Add($sb.ToString()) }; [void]$sb.Clear() } }; if ($sb.Length -ge 4) { $strings.Add($sb.ToString()) }; $outFile = "$env:TEMP\tssvc_strings.txt"; $strings | Set-Content $outFile -Encoding UTF8; Write-Host "Extracted $($strings.Count) ASCII strings to $outFile"; Write-Host "File size: $((Get-Item $path).Length) bytes"
+
+142K strings extracted. Now searching for all patterns — **Win32 API names first**: 
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 1. USER INPUT / IDLE DETECTION APIs ==="; Select-String -Path $f -Pattern "GetLastInputInfo|GetTickCount|GetAsyncKeyState|GetKeyState|GetCursorPos|GetForegroundWindow|GetWindowThreadProcessId" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 2. KEYBOARD/MOUSE MONITORING APIs ==="; Select-String -Path $f -Pattern "SetWindowsHookEx|WH_KEYBOARD|WH_MOUSE|RawInput|RegisterRawInputDevices|GetRawInputData|keyboard.*hook|mouse.*hook|hook.*keyboard|hook.*mouse" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique; Write-Host "`n=== 3. SESSION STATE APIs ==="; Select-String -Path $f -Pattern "WTSRegisterSessionNotification|SessionLock|SessionUnlock|session.?lock|session.?unlock|logon|logoff|workstation.?lock|workstation.?unlock|WTS_SESSION|SessionSwitch|SessionEnding" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 4. POWER/DISPLAY STATE APIs ==="; Select-String -Path $f -Pattern "SetThreadExecutionState|GetSystemPowerStatus|PowerBroadcast|DisplayState|ES_DISPLAY_REQUIRED|ES_SYSTEM_REQUIRED|ES_CONTINUOUS|EXECUTION_STATE|PowerStatus|Suspend|Resume" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Those Suspend/Resume results are all .NET CLR runtime internals (thread management), not application-level power APIs. Now searching for **activity-related strings**:  
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 5a. ACTIVITY TERMS (Active/Idle/Away/Activity/Inactivity) ==="; Select-String -Path $f -Pattern "\b(Active|Idle|Away|Activity|Inactivity|UserActivity|LastInput)\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 80
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 5b. INPUT/KEYBOARD/MOUSE/HEARTBEAT ==="; Select-String -Path $f -Pattern "\b(Keyboard|Mouse|Heartbeat|Foreground|InputIdle|UserIdle|IdleTime|IdleDetect|InputMonitor)\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 60
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 5c. SESSION/LOCK/UNLOCK ==="; Select-String -Path $f -Pattern "\b(Session|Lock|Unlock|Logon|Logoff)\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|System\.' } | Sort-Object -Unique | Select-Object -First 60
+
+All "lock" results are CLR-internal mutexes. Now searching for **URLs/domains/endpoints** and **.NET type/method names**:  
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 6. URLs AND DOMAINS ==="; Select-String -Path $f -Pattern "https?://" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 300 } | Sort-Object -Unique | Select-Object -First 40
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 7. TIMESCOPE-SPECIFIC / WIPRO ENDPOINTS ==="; Select-String -Path $f -Pattern "timescope|wipro.*api|api.*wipro|/api/|endpoint|telemetry|webhook" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'pkiops|CertEnroll|crl|ocsp|pki\.wipro' } | Sort-Object -Unique | Select-Object -First 40
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== 8. .NET TYPE/METHOD NAMES (activity-related) ==="; Select-String -Path $f -Pattern "Monitor|Tracker|Watcher|Timer|Polling|Interval|Timeout|Status|IdleDetect|ActivityTrack|InputMonitor|HeartBeat|ScreenCapture|Screenshot" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|System\.Threading' } | Sort-Object -Unique | Select-Object -First 60
+
+All results so far are CLR runtime internals. The application's own strings are likely stored as **UTF-16 (Unicode)** since this is a .NET app. Let me extract those: 
+
+Ran terminal command: $path = "C:\Program Files\Wipro\TimeScope\TSSvc.exe"; $bytes = [System.IO.File]::ReadAllBytes($path); $sb = [System.Text.StringBuilder]::new(); $ustrings = [System.Collections.Generic.List[string]]::new(); for ($i = 0; $i -lt $bytes.Length - 1; $i += 2) { $c = [BitConverter]::ToUInt16($bytes, $i); if ($c -ge 32 -and $c -le 126) { [void]$sb.Append([char]$c) } else { if ($sb.Length -ge 4) { $ustrings.Add($sb.ToString()) }; [void]$sb.Clear() } }; $outFile = "$env:TEMP\tssvc_unicode_strings.txt"; $ustrings | Set-Content $outFile -Encoding UTF8; Write-Host "Extracted $($ustrings.Count) Unicode strings"
+
+Ran terminal command: $f = "$env:TEMP\tssvc_unicode_strings.txt"; Write-Host "=== ALL UNICODE STRINGS (showing all 1469) ==="; Get-Content $f | Where-Object { $_.Length -ge 4 -and $_.Length -lt 300 } | Sort-Object -Unique
+
+Read , lines 1 to 200
+
+Ran terminal command: $f = "c:\Users\RO20694750\AppData\Roaming\Code\copilot-terminal-output\copilot-terminal-output-4d002b5d-ab50-46b1-bad7-bda939f4b202.txt"; Write-Host "=== SEARCH UNICODE STRINGS FOR ALL ACTIVITY-RELATED PATTERNS ==="; Select-String -Path $f -Pattern "GetLastInputInfo|GetCursorPos|GetForegroundWindow|GetAsyncKeyState|SetWindowsHookEx|WH_KEYBOARD|WH_MOUSE|WTSRegister|SessionNotification|SetThreadExecutionState|GetSystemPowerStatus|Active|Idle|Away|Heartbeat|UserActivity|LastInput|Inactivity|InputMonitor|IdleDetect|ActivityTrack|Foreground|Screenshot|ScreenCapture" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== PE IMPORTS: DLL references ==="; Select-String -Path $f -Pattern "^(user32|kernel32|wtsapi32|powrprof|advapi32|ntdll|ole32|oleaut32|comctl32|shell32|winhttp|wininet|ws2_32|mscoree|clr|coreclr|hostfxr|hostpolicy)\.dll$" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== USER32.DLL FUNCTION IMPORTS ==="; Select-String -Path $f -Pattern "^(GetLastInputInfo|GetCursorPos|GetForegroundWindow|GetWindowText|SetWindowsHookEx|UnhookWindowsHookEx|CallNextHookEx|GetAsyncKeyState|GetKeyState|RegisterRawInputDevices|GetRawInputData|MessageBox|SendMessage|PostMessage|FindWindow|GetWindowThreadProcessId|WTSRegisterSessionNotification|GetMessage|PeekMessage|DispatchMessage|TranslateMessage|CreateWindow|RegisterClass|SetTimer|KillTimer)$" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== BROADER user32 FUNCTION SEARCH ==="; Select-String -Path $f -Pattern "GetLastInput|GetCursor|GetForeground|SetWindowsHook|UnhookWindows|CallNextHook|GetAsyncKey|RegisterRawInput|GetRawInput|WTSRegister|GetWindowText|FindWindow|GetWindowThread" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 100 } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== .NET NAMESPACE/CLASS PATTERNS ==="; Select-String -Path $f -Pattern "TSSvc|TimeScope|Wipro|Activity|Monitor|Tracker|Service|Worker|Background" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -ge 4 -and $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|System\.ServiceModel|System\.ServiceProcess|BackgroundGCThread|CORECLR_ENABLE|Monitor_Pulse|Monitor_Wait|Monitor_GetLock|s_monitor|ActivityTracker|EventSource' } | Sort-Object -Unique | Select-Object -First 60
+
+Key finding: `TSSvc.dll` is embedded inside the EXE (single-file .NET bundle). Let me check if the bundled assemblies are compressed, and search for the embedded deps.json:  
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== EMBEDDED DEPS.JSON / ASSEMBLY REFERENCES ==="; Select-String -Path $f -Pattern '\.dll.*\{|"libraries"|"runtimeTarget"|"targets"|"compilationOptions"|Microsoft\.Extensions|Grpc|SignalR|Newtonsoft|Serilog|NLog|HttpClient|WebSocket|Quartz|Hangfire|Azure|Polly' -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 60
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== FULL DEPS.JSON LIBRARY LIST ==="; Select-String -Path $f -Pattern '"[A-Za-z][\w\.]*\.dll": \{' -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+Key finding: TSSvc.exe bundles very few libraries and notably **no networking libraries**. Let me do a few final searches to complete the analysis:  
+
+Ran terminal command: Write-Host "=== BINARY SEARCH: Activity terms directly in TSSvc.exe ==="; $patterns = @("GetLastInputInfo","GetCursorPos","GetForegroundWindow","SetWindowsHookEx","GetAsyncKeyState","WTSRegisterSessionNotification","SetThreadExecutionState","GetSystemPowerStatus","IdleTime","UserActivity","ActivityTracker","IdleDetect","InputMonitor","Heartbeat","ScreenCapture","Screenshot"); foreach ($p in $patterns) { $result = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TSSvc.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: Write-Host "=== BINARY SEARCH: Additional terms in TSSvc.exe ==="; $patterns = @("Idle","Away","Inactivity","LastInput","keyboard","mouse","foreground","hook","WH_KEYBOARD","WH_MOUSE","RawInput","SessionLock","SessionUnlock","session lock","session unlock","workstation lock","PowerBroadcast","DisplayState","ES_DISPLAY","EXECUTION_STATE"); foreach ($p in $patterns) { $result = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TSSvc.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: $f = "$env:TEMP\tssvc_strings.txt"; Write-Host "=== CONTEXT: All 'Away' matches ==="; Select-String -Path $f -Pattern "Away" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique; Write-Host "`n=== CONTEXT: All 'mouse' matches ==="; Select-String -Path $f -Pattern "mouse" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique; Write-Host "`n=== CONTEXT: All 'hook' matches ==="; Select-String -Path $f -Pattern "hook" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Ran terminal command: Write-Host "=== CHECK: Is TSSvc.exe a compressed single-file bundle? ==="; $path = "C:\Program Files\Wipro\TimeScope\TSSvc.exe"; $bytes = [System.IO.File]::ReadAllBytes($path); $bundleSig = [System.Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 64, 32); Write-Host "Last 64 bytes signature area: $bundleSig"; Write-Host "`nSearching for bundle version marker..."; $marker = [System.Text.Encoding]::ASCII.GetString($bytes) -match 'bundle_manifest_offset'; Write-Host "bundle_manifest_offset found: $marker"; Write-Host "`n=== CHECK: Compression flag ==="; $f = "$env:TEMP\tssvc_strings.txt"; Select-String -Path $f -Pattern "compress|EnableCompressionInSingleFile|PublishSingleFile|SingleFile" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Confirmed: TSSvc.exe is a **compressed .NET single-file bundle** — application IL is compressed, so class/method names aren't extractable via simple string scanning. Let me do a final comparison with TimeScope.exe:   
+
+Ran terminal command: Write-Host "=== TimeScope.exe: Direct binary search for activity APIs ==="; $patterns = @("GetLastInputInfo","GetCursorPos","GetForegroundWindow","SetWindowsHookEx","GetAsyncKeyState","WTSRegisterSessionNotification","SetThreadExecutionState","GetSystemPowerStatus","IdleTime","UserActivity","IdleDetect","InputMonitor","Heartbeat","Idle","Away","Inactivity","LastInput","keyboard hook","mouse hook","WH_KEYBOARD","WH_MOUSE","RawInput","SessionLock","SessionUnlock","ActivityTracker","ScreenCapture","Screenshot"); foreach ($p in $patterns) { $result = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: Write-Host "=== TimeScope.exe: Bundled assemblies ==="; $path = "C:\Program Files\Wipro\TimeScope\TimeScope.exe"; $bytes = [System.IO.File]::ReadAllBytes($path); $sb = [System.Text.StringBuilder]::new(); $strings = [System.Collections.Generic.List[string]]::new(); foreach ($b in $bytes) { if ($b -ge 32 -and $b -le 126) { [void]$sb.Append([char]$b) } else { if ($sb.Length -ge 4) { $strings.Add($sb.ToString()) }; [void]$sb.Clear() } }; $strings | Select-String -Pattern '"[A-Za-z][\w\.]*\.dll": \{' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+
+All data collected. Here is the complete report:
+
+---
+
+## Read-Only Static Analysis Report — TSSvc.exe
+
+### Method
+All inspection was performed by reading file bytes from disk. No process was attached to, no debugger used, no code injected, no files modified. Commands used: `[System.IO.File]::ReadAllBytes()`, `findstr /I`, `Select-String`, `Get-Content`.
+
+---
+
+### 1. User Input / Idle Detection APIs
+
+| API | Found? |
+|---|---|
+| `GetLastInputInfo` / `GetLastInputInfoA` / `GetLastInputInfoW` | **NOT FOUND** |
+| `GetTickCount` | Found (CLR runtime internal use) |
+| `GetTickCount64` | Found (CLR runtime internal use) |
+| `GetAsyncKeyState` | **NOT FOUND** |
+| `GetKeyState` | **NOT FOUND** |
+| `GetCursorPos` | **NOT FOUND** |
+| `GetForegroundWindow` | **NOT FOUND** |
+| `GetWindowThreadProcessId` | **NOT FOUND** |
+
+**Classification: UNKNOWN** — `GetTickCount`/`GetTickCount64` are present but are standard .NET CLR runtime functions (used for internal timing), not evidence of idle detection. No user-input APIs were found.
+
+---
+
+### 2. Keyboard/Mouse Monitoring APIs
+
+| API | Found? |
+|---|---|
+| `SetWindowsHookEx` | **NOT FOUND** |
+| `WH_KEYBOARD_LL` | **NOT FOUND** |
+| `WH_MOUSE_LL` | **NOT FOUND** |
+| `RegisterRawInputDevices` | **NOT FOUND** |
+| `GetRawInputData` | **NOT FOUND** |
+| "keyboard hook" / "mouse hook" | **NOT FOUND** |
+
+**Classification: UNKNOWN** — Zero evidence of keyboard/mouse hooking or monitoring in TSSvc.exe.
+
+---
+
+### 3. Windows Session State APIs
+
+| API/Term | Found? |
+|---|---|
+| `WTSRegisterSessionNotification` | **NOT FOUND** |
+| `SessionLock` / `SessionUnlock` | **NOT FOUND** |
+| `Logon` / `Logoff` | **NOT FOUND** |
+| `workstation lock` / `workstation unlock` | **NOT FOUND** |
+
+**Classification: UNKNOWN** — No session state monitoring evidence.
+
+---
+
+### 4. Power/Display State APIs
+
+| API/Term | Found? |
+|---|---|
+| `SetThreadExecutionState` | **NOT FOUND** |
+| `GetSystemPowerStatus` | **NOT FOUND** |
+| `PowerBroadcast` | **NOT FOUND** |
+| `ES_DISPLAY_REQUIRED` / `ES_SYSTEM_REQUIRED` | **NOT FOUND** |
+| `EXECUTION_STATE` | **NOT FOUND** |
+
+**Classification: UNKNOWN** — No power/display state monitoring evidence.
+
+---
+
+### 5. Activity-Related Strings
+
+| Term | Found? | Context |
+|---|---|---|
+| `Active` | Found (ASCII) | The word `ACTIVE` appears once — insufficient context to determine if app-related or CLR |
+| `Idle` | **NOT FOUND** | |
+| `Away` | Binary match only | Not extractable as a standalone string — likely a fragment inside compressed data |
+| `Activity` / `Inactivity` | **NOT FOUND** | |
+| `Keyboard` / `Mouse` | **NOT FOUND** (as standalone terms) | |
+| `Heartbeat` | **NOT FOUND** | |
+| `Session` | CLR-internal only | Thread/GC session references |
+| `Lock` / `Unlock` | CLR-internal only | Mutex/monitor locks |
+| `Foreground` | **NOT FOUND** | |
+| `UserActivity` / `LastInput` | **NOT FOUND** | |
+
+**Classification: UNKNOWN** — No application-level activity-related strings found.
+
+---
+
+### 6. Embedded Configuration, URLs, Endpoints
+
+| Category | Findings |
+|---|---|
+| **URLs** | Only certificate/CRL/OCSP URLs from digital signature (`pki.wipro.com`, `digicert.com`, `microsoft.com`) and .NET SDK download links (`aka.ms/dotnet`). **No application API endpoints found.** |
+| **Domains** | `wipro.com` (certificate infrastructure only) |
+| **API endpoints** | **NONE** |
+| **Telemetry strings** | **NONE** |
+| **Activity-related class/method names** | **NONE discoverable** |
+
+---
+
+### 7. Critical Architectural Finding
+
+**TSSvc.exe is a compressed .NET single-file bundle.** The application assembly `TSSvc.dll` is embedded and compressed (deflate/brotli). This means:
+
+- **Application-level class names, method names, and string literals are NOT extractable** through binary string scanning.
+- The only readable strings are from the uncompressed .NET CLR runtime and the embedded `deps.json` manifest.
+
+**Bundled assemblies in TSSvc.exe (25 total):**
+
+| Library | Significance |
+|---|---|
+| `TSSvc.dll` | The actual app — compressed, contents unreadable |
+| `System.IO.Pipes.dll` | Named pipe IPC |
+| `System.IO.MemoryMappedFiles.dll` | Shared memory IPC |
+| `System.Diagnostics.Process.dll` | Process inspection |
+| `Microsoft.Win32.Registry.dll` | Registry reads |
+| `System.Runtime.InteropServices.dll` | P/Invoke capability |
+| `System.Security.Claims.dll` | Identity/auth claims |
+| `System.Security.Principal.Windows.dll` | Windows identity |
+
+**TSSvc.exe has NO networking libraries** (no `System.Net.Http`, no sockets, no WebSockets). It cannot communicate with a server directly.
+
+**TimeScope.exe by contrast** bundles 190+ assemblies including full HTTP/WebSocket networking, WPF, WebView2, UIAutomation, Microsoft.Windows.SDK.NET, and WinRT — **all the capabilities needed for both UI and activity detection**.
+
+**DLLs imported (PE imports):** `user32.dll`, `kernel32.dll`, `advapi32.dll`, `ntdll.dll`, `ole32.dll`, `oleaut32.dll`, `shell32.dll`, `mscoree.dll` — standard for any .NET Windows app; `user32.dll` is imported by the CLR host, not necessarily by application code.
+
+---
+
+### 8. Architecture Inference
+
+```
+┌─────────────────────┐    Named Pipes /    ┌────────────────────────┐
+│     TSSvc.exe       │◄──Shared Memory────►│   TimeScope.exe        │
+│  (headless helper)  │                     │  (WPF + WebView2 GUI)  │
+│  No networking      │                     │  HTTP/WebSocket client  │
+│  No UI              │                     │  UIAutomation           │
+│  Registry access    │                     │  Windows SDK / WinRT    │
+│  Process inspection │                     │  MSAL authentication    │
+└─────────────────────┘                     └───────────┬────────────┘
+                                                        │ HTTPS
+                                                        ▼
+                                               ┌────────────────┐
+                                               │ Wipro Server   │
+                                               └────────────────┘
+```
+
+---
+
+### FINAL ANSWERS
+
+**"Is there evidence that TSSvc.exe determines user activity using Windows keyboard/mouse input or the Windows idle timer?"**
+
+> **UNKNOWN.** No evidence was found. None of the relevant Win32 APIs (`GetLastInputInfo`, `GetCursorPos`, `GetForegroundWindow`, `SetWindowsHookEx`, `GetAsyncKeyState`, `RegisterRawInputDevices`) appear in TSSvc.exe, and no activity-related application strings (Idle, Away, Activity, Heartbeat, UserActivity, LastInput) were found. However, this is an **inconclusive negative** — the application's own assembly (`TSSvc.dll`) is stored in a compressed single-file bundle, making its IL metadata, class names, method names, and P/Invoke declarations unreadable through static string scanning. The activity detection logic could be hidden inside the compressed payload. It could also reside entirely in **TimeScope.exe** (which has the full SDK, networking, and UI stack).
+
+**"Is there evidence that simply preventing Windows from sleeping would affect the activity state reported by TSSvc.exe?"**
+
+> **UNKNOWN.** No power-state APIs (`SetThreadExecutionState`, `GetSystemPowerStatus`, `EXECUTION_STATE`) were found in TSSvc.exe. There is zero evidence linking sleep prevention to activity state. However, the same compression caveat applies — the compressed application code may contain such logic but it is not extractable by this method.
+
+Created 3 todos
