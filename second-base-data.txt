@@ -1,0 +1,24 @@
+I have identified the installation folder of the Timescope application on this Windows PC.
+
+I want a strictly READ-ONLY inspection.
+
+Do not modify, create, delete, rename, move, patch, disable, stop, restart, or reconfigure anything.
+Do not modify the Registry, services, scheduled tasks, firewall, network settings, permissions, or security settings.
+Do not inject code, simulate user input, bypass monitoring, or alter Timescope's behavior.
+
+First, inspect ONLY the Timescope installation folder I have identified.
+
+Report:
+1. The names of all files in the folder and immediate subfolders.
+2. Which files are EXE, DLL, configuration, database, and log files.
+3. The EXE/DLL product names, publishers, versions, and digital-signature status.
+4. Which executable appears to be the main Timescope application.
+5. Whether there are obvious configuration or log files that could help determine how Timescope decides between Active/Idle/Away.
+
+Do not inspect unrelated files or directories yet.
+
+Before running any command, explain what it will read and confirm that it makes no changes.
+
+Do not display passwords, tokens, cookies, credentials, or other sensitive information if encountered; simply report that sensitive information was found and redact it.
+
+At this stage, do NOT attempt to determine how to bypass or manipulate Timescope. We are only identifying its components and understanding its architecture.
