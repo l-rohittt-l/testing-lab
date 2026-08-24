@@ -1,0 +1,286 @@
+Yes. I rechecked it carefully. **The prompt is safe if we keep the investigation strictly read-only.** It asks Copilot to inspect the software, not alter it, disable monitoring, intercept traffic, inject code, or manipulate the Active status.
+
+I would make one change to my previous prompt: **don't have Copilot recursively inspect arbitrary files across the entire laptop.** That's unnecessary and could expose unrelated personal/company information. We should first identify the Timescope process and its installation directory, then investigate only that directory.
+
+## Do this on the laptop
+
+### Step 1 — Open Timescope normally
+
+Don't close or modify it.
+
+You can leave Teams and Timescope running exactly as they normally are.
+
+### Step 2 — Open Task Manager
+
+Press:
+
+**Ctrl + Shift + Esc**
+
+Then:
+
+1. Go to **Details**.
+2. Look for something named **Timescope**, **TimeScope**, or something obviously associated with it.
+3. If you find it, **right-click → Open file location**.
+4. Note the folder path.
+
+If you don't see anything obvious, that's okay. Don't start killing processes or changing anything.
+
+### Step 3 — Open VS Code
+
+Open **Visual Studio Code** normally.
+
+You don't need to create a project yet.
+
+### Step 4 — Open Copilot Chat
+
+In VS Code, open **Copilot Chat**.
+
+If Copilot gives you a choice between modes such as:
+
+* Ask
+* Edit
+* Agent
+
+choose **Ask** if available.
+
+**Do not use Agent mode for the first investigation.**
+
+Why? Ask mode is preferable here because we're specifically trying to make sure Copilot doesn't autonomously modify anything.
+
+### Step 5 — First give Copilot this short instruction
+
+Paste this first:
+
+```text
+I want to perform a strictly READ-ONLY inspection of the Timescope application installed on this Windows computer.
+
+Do not modify, create, delete, rename, move, patch, disable, stop, restart, suspend, or reconfigure anything.
+
+Do not modify the Registry, Windows services, scheduled tasks, firewall, network settings, permissions, or security settings.
+
+Do not inject code, hook processes, intercept traffic, bypass authentication/licensing/monitoring, or simulate user activity.
+
+First, only identify the Timescope process and its executable path, publisher, product name, and version. Use read-only inspection only.
+
+Before running any command, explain what the command will read and confirm that it makes no changes.
+```
+
+### Step 6 — Let Copilot respond
+
+This is important.
+
+**Don't immediately give it the huge investigation prompt.**
+
+First see what Copilot proposes.
+
+If it gives you a PowerShell command such as `Get-Process`, `Get-CimInstance`, `Get-Item`, `Get-Service`, etc., those are generally read operations—but **show me what Copilot proposes if you're unsure**.
+
+You can paste its response here and I'll check it before you execute anything.
+
+---
+
+## Step 7 — Once the Timescope executable is identified
+
+Suppose Copilot discovers something like:
+
+```text
+Process: Timescope.exe
+Path: C:\Program Files\SomeCompany\Timescope\Timescope.exe
+Publisher: ...
+Version: ...
+```
+
+**Then** give Copilot the deeper investigation prompt.
+
+I've tightened the previous prompt so it stays within the read-only boundary:
+
+```text
+Continue the investigation of the identified Timescope installation.
+
+SAFETY REQUIREMENTS — STRICTLY READ-ONLY:
+
+Do not modify, create, delete, rename, move, patch, replace, or disable any files.
+
+Do not stop, restart, suspend, or reconfigure Timescope processes or services.
+
+Do not modify the Windows Registry.
+
+Do not modify scheduled tasks, services, firewall rules, network configuration, permissions, or security settings.
+
+Do not inject code into Timescope or attach debugging/instrumentation that changes its behavior.
+
+Do not intercept, decrypt, alter, or manipulate network traffic.
+
+Do not attempt to bypass authentication, licensing, security, monitoring, or access controls.
+
+Do not simulate keyboard or mouse activity.
+
+Do not attempt to make Timescope report a particular status.
+
+Do not display or transmit passwords, authentication tokens, cookies, private keys, personal information, or company secrets. If encountered, redact them.
+
+Only inspect information already present on the computer.
+
+Before executing each command, explain what it reads and why it is relevant. Use read-only commands only.
+
+INVESTIGATION:
+
+1. Identify all files belonging to the Timescope installation directory.
+
+For relevant files, report:
+- filename
+- extension
+- size
+- version
+- publisher
+- digital-signature information where available
+
+Pay particular attention to EXE, DLL, JSON, XML, CONFIG, INI, LOG, DB and SQLITE files.
+
+2. Determine whether Timescope uses a Windows service.
+
+If one exists, report only:
+- service name
+- display name
+- description
+- executable path
+- startup type
+- current status
+
+Do not change anything.
+
+3. Determine whether Timescope uses a scheduled task or startup mechanism.
+
+Inspect only. Do not modify anything.
+
+4. Inspect configuration files and application logs belonging specifically to Timescope.
+
+Look for evidence concerning:
+- Active
+- Idle
+- Away
+- Offline
+- Locked
+- Unlocked
+- heartbeat
+- synchronization
+- user activity
+- inactivity
+- session state
+
+Redact any credentials, tokens, personal information, or company-sensitive information.
+
+5. Examine static metadata and safely available strings/resources from the Timescope executable and its own DLLs.
+
+Look specifically for evidence of APIs or mechanisms associated with:
+
+- GetLastInputInfo
+- SendInput
+- keyboard or mouse input
+- Raw Input
+- foreground-window detection
+- process monitoring
+- Windows session lock/unlock
+- power/sleep state
+- display state
+- Windows idle timers
+- WMI
+- ETW
+- Windows Event Log
+
+IMPORTANT:
+Finding the name of an API in a binary is NOT sufficient evidence that Timescope actually uses it. Treat this only as an indication requiring further evidence.
+
+6. Determine whether the application appears to distinguish between:
+
+A. Windows being awake
+B. Windows receiving user input
+C. The user being idle
+D. The computer being locked
+E. The Timescope application being connected to its server
+
+7. Specifically investigate what evidence exists for the logic behind Timescope's "Active" status.
+
+I want to know whether "Active" appears to mean:
+
+- Windows is awake,
+- recent keyboard/mouse activity exists,
+- the user is logged in,
+- the Timescope process is running,
+- the computer is connected,
+- the foreground application is active,
+- or something else.
+
+Do NOT guess.
+
+8. Determine whether Timescope has local logs that record transitions between Active/Idle/Away states.
+
+If such logs exist, report only sanitized examples and explain what they demonstrate.
+
+9. Do not inspect unrelated directories or applications unless they are directly necessary to understand Timescope.
+
+FINAL REPORT:
+
+Separate conclusions into:
+
+CONFIRMED
+Directly supported by evidence.
+
+STRONGLY INDICATED
+Supported by multiple pieces of evidence but not proven.
+
+POSSIBLE
+Technically possible but insufficient evidence.
+
+UNKNOWN
+No reliable evidence found.
+
+Most importantly, answer:
+
+"If Windows is prevented from sleeping using SetThreadExecutionState(), is there evidence that Timescope would remain Active, or does Timescope appear to require genuine user input?"
+
+Do not claim that SetThreadExecutionState will affect Timescope unless the evidence actually supports that conclusion.
+```
+
+---
+
+## Step 8 — Bring the results back here
+
+You **do not need to give me the actual Timescope files**.
+
+After Copilot finishes, copy its **final report** and paste it here.
+
+If Copilot displays things like:
+
+* your Wipro username
+* email address
+* employee ID
+* authentication tokens
+* URLs containing credentials
+* computer name
+* IP addresses
+* other company-sensitive information
+
+**remove/redact those before sending them to me.**
+
+The technical information we care about is things like:
+
+> `Timescope.exe uses GetLastInputInfo`
+
+or
+
+> `Timescope service monitors Windows session state`
+
+or
+
+> `Active status is written to log when last input timestamp changes`
+
+That's enough.
+
+### One important boundary
+
+I can help you **understand exactly how the software works** and whether your keep-awake approach is likely to affect it.
+
+If the investigation discovers that Timescope deliberately detects genuine keyboard/mouse activity and you're asking for a mechanism specifically designed to fool that monitoring, that's where I'd stop short of helping bypass it.
+
+But **read-only reverse engineering/inspection of the installed software to understand its behavior is a reasonable first step**, and it gives us a much more reliable answer than guessing from Reddit.
