@@ -1,0 +1,134 @@
+We now know that:
+
+C:\Program Files\Wipro\TimeScope\TimeScope.exe
+C:\Program Files\Wipro\TimeScope\TSSvc.exe
+
+are both Wipro-signed executables, version 2.1.26228.1, and both are currently running.
+
+I want to investigate TSSvc.exe further.
+
+STRICT SAFETY REQUIREMENTS:
+
+This is a READ-ONLY static analysis.
+
+Do NOT:
+- modify any files
+- modify the Registry
+- stop/restart/suspend processes
+- inject code
+- attach a debugger
+- hook/intercept the process
+- alter network traffic
+- alter firewall/network settings
+- bypass authentication or monitoring
+- simulate keyboard or mouse input
+- change Timescope's behavior
+- attempt to make Timescope report a particular status
+
+Do not inspect unrelated applications or directories.
+
+OBJECTIVE:
+
+Determine whether TSSvc.exe contains evidence that it monitors Windows user activity or idle state.
+
+Perform only safe, read-only static inspection of:
+
+C:\Program Files\Wipro\TimeScope\TSSvc.exe
+
+Use file metadata and safely available PE/string/resource information.
+
+Specifically search for evidence related to these Windows APIs/concepts:
+
+1. User input / idle detection:
+   - GetLastInputInfo
+   - GetTickCount
+   - GetTickCount64
+   - GetLastInputInfoA
+   - GetLastInputInfoW
+   - GetAsyncKeyState
+   - GetKeyState
+   - GetCursorPos
+   - GetForegroundWindow
+   - GetWindowThreadProcessId
+
+2. Keyboard/mouse monitoring:
+   - SetWindowsHookEx
+   - WH_KEYBOARD_LL
+   - WH_MOUSE_LL
+   - Raw Input
+   - RegisterRawInputDevices
+   - GetRawInputData
+   - mouse/keyboard hook terminology
+
+3. Windows session state:
+   - WTSRegisterSessionNotification
+   - session lock
+   - session unlock
+   - logon
+   - logoff
+   - workstation lock/unlock
+
+4. Power/display state:
+   - SetThreadExecutionState
+   - GetSystemPowerStatus
+   - power broadcast events
+   - display state
+   - sleep
+   - suspend
+   - resume
+
+5. Activity-related strings:
+   Search for strings containing terms such as:
+   - Active
+   - Idle
+   - Away
+   - Activity
+   - Inactivity
+   - Input
+   - Keyboard
+   - Mouse
+   - Heartbeat
+   - Session
+   - Lock
+   - Unlock
+   - Foreground
+   - UserActivity
+   - LastInput
+
+IMPORTANT:
+Finding a string or imported API is NOT proof that it is actually used for activity tracking.
+
+For every significant finding, classify it as:
+
+CONFIRMED
+The evidence directly demonstrates the behavior.
+
+STRONGLY INDICATED
+Multiple pieces of evidence point toward the behavior.
+
+POSSIBLE
+The evidence is compatible with the behavior but insufficient.
+
+UNKNOWN
+There is no useful evidence.
+
+Also determine whether TSSvc.exe appears to contain:
+- embedded configuration
+- URLs/domains
+- API endpoint strings
+- telemetry/activity-related class or method names
+- references to TimeScope's Active/Idle state
+
+Do not display credentials, access tokens, cookies, certificates containing private information, or personal/company-sensitive information.
+
+FINAL QUESTION:
+
+Based ONLY on the evidence found, answer:
+
+"Is there evidence that TSSvc.exe determines user activity using Windows keyboard/mouse input or the Windows idle timer?"
+
+And separately:
+
+"Is there evidence that simply preventing Windows from sleeping would affect the activity state reported by TSSvc.exe?"
+
+If the evidence is insufficient, explicitly say UNKNOWN rather than guessing.
