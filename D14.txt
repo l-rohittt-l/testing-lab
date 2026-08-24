@@ -1,0 +1,8 @@
+$wsh = New-Object -ComObject WScript.Shell
+
+while ($true) {
+    $wsh.SendKeys('{CTRL}')
+    
+    $randomSeconds = Get-Random -Minimum 30 -Maximum 301
+    Start-Sleep -Seconds $randomSeconds
+}
