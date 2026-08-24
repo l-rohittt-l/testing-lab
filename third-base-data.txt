@@ -1,0 +1,121 @@
+Updated todo list
+
+I'll perform a read-only inspection of the Timescope installation folder. I'll start by listing the directory contents — this only reads directory metadata and makes no changes. 
+
+Read 
+
+Read 
+
+Read 
+
+Read 
+
+Now let me check the XML files to see if they contain any configuration data (read-only, no changes):   
+
+Read 
+
+Read 
+
+Read 
+
+Here is the read-only inspection report for `C:\Program Files\Wipro\TimeScope`:
+
+---
+
+## 1. All Files in the Folder and Immediate Subfolders
+
+**Root folder** (`C:\Program Files\Wipro\TimeScope\`):
+
+| File | Type |
+|---|---|
+| `TimeScope.exe` | Executable |
+| `TSSvc.exe` | Executable |
+| `D3DCompiler_47_cor3.dll` | DLL (DirectX shader compiler, .NET WPF runtime) |
+| `msalruntime.dll` | DLL (Microsoft Authentication Library) |
+| `PenImc_cor3.dll` | DLL (.NET WPF pen/ink input) |
+| `PresentationNative_cor3.dll` | DLL (.NET WPF rendering) |
+| `vcruntime140_cor3.dll` | DLL (Visual C++ runtime) |
+| `WebView2Loader.dll` | DLL (Chromium-based WebView2 loader) |
+| `wpfgfx_cor3.dll` | DLL (.NET WPF graphics) |
+| `Microsoft.Web.WebView2.Core.xml` | XML (API docs) |
+| `Microsoft.Web.WebView2.WinForms.xml` | XML (API docs) |
+| `Microsoft.Web.WebView2.Wpf.xml` | XML (API docs) |
+
+**Subfolder** (`runtimes\win-x64\native\`):
+
+| File | Type |
+|---|---|
+| `WebView2Loader.dll` | DLL (native x64 WebView2 loader) |
+
+---
+
+## 2. File Classification
+
+| Category | Files Found |
+|---|---|
+| **EXE** | `TimeScope.exe`, `TSSvc.exe` |
+| **DLL** | 7 DLLs (listed above) |
+| **Configuration** | **None found** in this folder |
+| **Database** | **None found** in this folder |
+| **Log** | **None found** in this folder |
+| **Other** | 3 XML files (API documentation only, not config) |
+
+---
+
+## 3. EXE/DLL Product Names, Publishers, Versions, Digital Signatures
+
+**Limitation:** I'm currently running in read-only ask mode and cannot execute PowerShell commands (like `Get-AuthenticodeSignature` or `[System.Diagnostics.FileVersionInfo]::GetVersionInfo()`). To get this information, you would need to run these read-only commands yourself:
+
+```powershell
+# Read-only — queries file metadata, changes nothing
+Get-ChildItem "C:\Program Files\Wipro\TimeScope" -File |
+  ForEach-Object {
+    $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($_.FullName)
+    $sig = Get-AuthenticodeSignature $_.FullName
+    [PSCustomObject]@{
+      Name       = $_.Name
+      Product    = $vi.ProductName
+      Company    = $vi.CompanyName
+      Version    = $vi.FileVersion
+      SignStatus = $sig.Status
+      Signer     = $sig.SignerCertificate.Subject
+    }
+  } | Format-Table -AutoSize
+```
+
+This command is strictly read-only — it queries embedded metadata and certificate stores, it does not modify anything.
+
+---
+
+## 4. Main Application
+
+**`TimeScope.exe`** is almost certainly the main Timescope GUI application. Evidence:
+- Name directly matches the product name.
+- The `_cor3` DLLs (`wpfgfx_cor3.dll`, `PresentationNative_cor3.dll`, `PenImc_cor3.dll`) indicate this is a **.NET Core 3+ / .NET 5+ WPF desktop application** with a graphical user interface.
+- **WebView2** (embedded Chromium browser) is present, meaning the UI likely renders some web-based content inside the WPF window.
+- **`msalruntime.dll`** indicates it authenticates via **Microsoft Entra ID / Azure AD**.
+
+**`TSSvc.exe`** is likely a companion **background service** ("TS" = TimeScope, "Svc" = Service) that runs persistently to track activity even when the GUI is closed.
+
+---
+
+## 5. Configuration/Log Files for Active/Idle/Away Logic
+
+**No configuration or log files exist in this installation folder.** This is a notably lean deployment — just executables, runtime DLLs, and API docs.
+
+This means the Active/Idle/Away detection logic is likely:
+- **Compiled into the EXE/DLL binaries** (not externally configurable).
+- **Configuration stored elsewhere** — common locations to check (all read-only) would be:
+  - `%ProgramData%\Wipro\TimeScope\` (machine-wide app data)
+  - `%LocalAppData%\Wipro\TimeScope\` (per-user app data)
+  - `%AppData%\Wipro\TimeScope\` (per-user roaming data)
+  - Windows Registry under `HKLM\SOFTWARE\Wipro` or `HKCU\SOFTWARE\Wipro`
+  - The Windows service registration for `TSSvc.exe` (viewable via `sc qc TSSvc` or `Get-Service`)
+
+The absence of local config files strongly suggests a **server-driven architecture** — `TSSvc.exe` likely reports raw activity data (mouse/keyboard idle time, foreground window, lock state) to a central server, and Active/Idle/Away classification happens server-side or is configured remotely.
+
+---
+
+**Summary:** This is a minimal .NET WPF + WebView2 deployment with two executables (GUI + background service), standard .NET/WPF runtime DLLs, Microsoft authentication, and no local configuration or logs. The installation folder alone does not reveal how Active/Idle/Away is determined.
+
+Created 2 todos
