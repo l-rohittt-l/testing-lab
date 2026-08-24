@@ -1,0 +1,27 @@
+We are continuing a read-only investigation of the Wipro TimeScope application.
+
+IMPORTANT SAFETY RULES:
+- Do NOT modify, delete, rename, replace, patch, or overwrite any TimeScope/Wipro files.
+- Do NOT stop, kill, suspend, inject into, attach a debugger to, or otherwise interfere with TimeScope.exe or TSSvc.exe.
+- Do NOT install or download any software, packages, extensions, NuGet packages, or tools.
+- Do NOT change the registry, services, scheduled tasks, environment variables, firewall, or security settings.
+- Do NOT execute TimeScope.exe or TSSvc.exe.
+- Do NOT extract bundled files into the original TimeScope installation directory.
+- Do NOT make any network requests on behalf of this investigation.
+- Only inspect/read existing files and report what is already installed.
+
+TASK:
+First determine whether a .NET assembly inspection/decompilation tool such as ILSpy, ilspycmd, ildasm, or another already-installed .NET decompiler is available on this laptop.
+
+Only check for existing installations/tools. Do not install anything.
+
+If an appropriate tool is already installed, report:
+1. Tool name
+2. Version
+3. Exact executable path
+4. Whether it can open a .NET single-file application/bundle
+5. Whether it can inspect the embedded TimeScope.dll and TSSvc.dll without modifying the originals.
+
+If no suitable tool is already installed, STOP.
+
+Do not perform any further analysis yet. Just give me the result.
