@@ -1,0 +1,220 @@
+Updated todo list
+
+Let me read the file first. 
+
+Read 
+
+I'll perform the full read-only static analysis of TimeScope.exe now. All commands only read file bytes from disk.
+
+**Step 1:** Extract all readable strings from TimeScope.exe.  
+
+Ran terminal command: $path = "C:\Program Files\Wipro\TimeScope\TimeScope.exe"; Write-Host "File size: $((Get-Item $path).Length) bytes"; $bytes = [System.IO.File]::ReadAllBytes($path); $sb = [System.Text.StringBuilder]::new(); $strings = [System.Collections.Generic.List[string]]::new(); foreach ($b in $bytes) { if ($b -ge 32 -and $b -le 126) { [void]$sb.Append([char]$b) } else { if ($sb.Length -ge 4) { $strings.Add($sb.ToString()) }; [void]$sb.Clear() } }; if ($sb.Length -ge 4) { $strings.Add($sb.ToString()) }; $outFile = "$env:TEMP\ts_ascii_strings.txt"; $strings | Set-Content $outFile -Encoding UTF8; Write-Host "Extracted $($strings.Count) ASCII strings to $outFile"
+
+Ran terminal command: Write-Host "=== 1. KEYBOARD/MOUSE/INPUT APIs (direct binary search) ==="; $patterns = @("GetLastInputInfo","GetCursorPos","GetForegroundWindow","GetWindowText","GetAsyncKeyState","GetKeyState","SetWindowsHookEx","UnhookWindowsHookEx","CallNextHookEx","WH_KEYBOARD_LL","WH_MOUSE_LL","RegisterRawInputDevices","GetRawInputData","Windows.UI.Input","Windows.Devices.Input","RawInput","pointer input"); foreach ($p in $patterns) { $r = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: Write-Host "=== 2. SESSION STATE / LOCK / PROCESS MONITORING APIs ==="; $patterns = @("WTSRegisterSessionNotification","SessionSwitch","SessionLock","SessionUnlock","session lock","session unlock","workstation lock","LockWorkStation","GetWindowThreadProcessId","Process.GetProcesses","SetThreadExecutionState","GetSystemPowerStatus","EXECUTION_STATE","PowerBroadcast"); foreach ($p in $patterns) { $r = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }; Write-Host "`n=== 3. UI AUTOMATION APIs ==="; $patterns2 = @("AutomationElement","AutomationFocusChanged","UIAutomation","System.Windows.Automation","FocusChangedEvent","AutomationProperty","InvokePattern"); foreach ($p in $patterns2) { $r = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: Write-Host "=== 4. ACTIVITY/IDLE/STATUS TERMS ==="; $patterns = @("IdleTime","UserActivity","ActivityTracker","IdleDetect","InputMonitor","Heartbeat","Inactivity","ScreenCapture","Screenshot","ActiveWindow","ForegroundApp","foreground application","idle timer","idle timeout","input activity","user idle","activity state","status report"); foreach ($p in $patterns) { $r = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== 5. UIAutomation CONTEXT (what matched) ==="; Select-String -Path $f -Pattern "UIAutomation" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== 6. NETWORKING: URLs/endpoints/domains ==="; Select-String -Path $f -Pattern "https?://" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -ge 10 -and $_.Length -lt 200 -and $_ -notmatch 'pkiops|CertEnroll|crl\.|ocsp\.|pki\.wipro|digicert|microsoft\.com/pki|aka\.ms|w3\.org|xmlns|schema|<a href|target=|html|\.gif|style=|DOCTYPE|charset|padding|border|font|onclick|margin|color:|width:|height:|display:|script|jquery|function\(' } | Sort-Object -Unique | Select-Object -First 30
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== 7. NETWORKING LIBRARIES BUNDLED ==="; Select-String -Path $f -Pattern '"System\.Net\.' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique; Write-Host "`n=== 8. WINDOWS SDK / WINRT REFERENCES ==="; Select-String -Path $f -Pattern '"Microsoft\.Windows\.SDK|"WinRT\.Runtime|Windows\.Foundation|Windows\.System|Windows\.Security' | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== 9. BROADER ACTIVITY SEARCH (case-sensitive match in ASCII) ==="; Write-Host "--- 'idle' (case-insensitive) ---"; Select-String -Path $f -Pattern "\bidle\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|GCHeap|thread.*idle|idle.*thread|JIT|alloc' } | Sort-Object -Unique | Select-Object -First 20; Write-Host "`n--- 'active' (filtered) ---"; Select-String -Path $f -Pattern "\bactive\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -ge 4 -and $_.Length -lt 150 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|GCHeap|JIT|Active Directory|ActiveX|RadioActive|Interactive|Transact|ACTIVE_LOCALE' } | Sort-Object -Unique | Select-Object -First 20; Write-Host "`n--- 'away' (filtered) ---"; Select-String -Path $f -Pattern "\baway\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -ge 4 -and $_.Length -lt 150 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|threw.*away|right.away|gave.*away|taken.*away|far.*away|blown.*away|go.*away|run.*away|pass.*away|fade.*away' } | Sort-Object -Unique | Select-Object -First 20
+
+Ran terminal command: Write-Host "=== 10. COMPREHENSIVE findstr: remaining key terms ==="; $patterns = @("idle","keyboard","mouse","foreground","lock screen","unlock screen","logon","logoff","SignalR","gRPC","WebSocket","HttpClient","polling","interval","timer","timeout","telemetry","beacon","ping","status","monitor","tracker","watcher","capture"); foreach ($p in $patterns) { $r = & findstr /I /C:"$p" "C:\Program Files\Wipro\TimeScope\TimeScope.exe" 2>$null; if ($LASTEXITCODE -eq 0) { Write-Host "FOUND: $p" } else { Write-Host "NOT FOUND: $p" } }
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== CONTEXT: 'beacon' ==="; Select-String -Path $f -Pattern "\bbeacon\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'watcher' ==="; Select-String -Path $f -Pattern "\bwatcher\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'capture' ==="; Select-String -Path $f -Pattern "\bcapture\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'monitor' (filtered) ==="; Select-String -Path $f -Pattern "\bmonitor\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|Monitor_Pulse|Monitor_Wait|Monitor_Get|s_monitor|GCHeap' } | Sort-Object -Unique | Select-Object -First 15
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== CONTEXT: 'tracker' ==="; Select-String -Path $f -Pattern "tracker" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp|TrackerAllocator|ComWrappers|StackRange' } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'WebSocket' ==="; Select-String -Path $f -Pattern "WebSocket" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'mouse' ==="; Select-String -Path $f -Pattern "\bmouse\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique | Select-Object -First 15; Write-Host "`n=== CONTEXT: 'status' (filtered) ==="; Select-String -Path $f -Pattern "\bstatus\b" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 150 -and $_ -notmatch 'coreclr|\.cpp|vm\\|gc\\|DB_IPCE|LCG|StatusCode|GlobalMemory|HTTP|StatusCode' } | Sort-Object -Unique | Select-Object -First 15
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== MSAL / AUTH references ==="; Select-String -Path $f -Pattern "msal|msalruntime|Microsoft\.Identity|Azure\.Identity|login\.microsoftonline|authority|oauth|openid" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 -and $_ -notmatch 'coreclr|\.cpp' } | Sort-Object -Unique | Select-Object -First 20; Write-Host "`n=== PE IMPORTS ==="; Select-String -Path $f -Pattern "^(user32|kernel32|wtsapi32|powrprof|advapi32|ntdll|ole32|oleaut32|shell32|winhttp|wininet|ws2_32|mscoree|gdi32|comctl32|imm32)\.dll$" -AllMatches | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique; Write-Host "`n=== WinHttpHandler (application networking) ==="; Select-String -Path $f -Pattern "WinHttp" -AllMatches | ForEach-Object { $_.Line.Trim() } | Where-Object { $_.Length -lt 200 } | Sort-Object -Unique
+
+Ran terminal command: $f = "$env:TEMP\ts_ascii_strings.txt"; Write-Host "=== FULL NuGet PACKAGE LIST (non-System third-party) ==="; Select-String -Path $f -Pattern '"hashPath":\s*"' -AllMatches | ForEach-Object { if ($_.Line -match '"hashPath":\s*"([^"]+)"') { $matches[1] } } | Where-Object { $_ -notmatch '^(system\.|runtime\.|microsoft\.netcore|microsoft\.win32|microsoft\.csharp|microsoft\.visualbasic|netstandard)' } | Sort-Object -Unique
+
+All data collected. Here is the complete report:
+
+---
+
+## Read-Only Static Analysis Report — TimeScope.exe
+
+### Method
+All inspection was read-only file byte scanning (`[System.IO.File]::ReadAllBytes`, `findstr /I`, `Select-String`). No process attachment, no debugging, no code injection, no modifications of any kind.
+
+---
+
+### Key Facts
+
+| Property | Value |
+|---|---|
+| File size | 77.9 MB |
+| ASCII strings extracted | 889,462 |
+| .NET target | **.NET 10** (packages versioned 10.0.9) |
+| Bundle type | Compressed single-file (`singlefilehost`) |
+| Application assembly | `TimeScope.dll` (compressed, contents not readable) |
+| Bundled assemblies | ~190+ |
+| PE imports | user32.dll, kernel32.dll, advapi32.dll, ntdll.dll, ole32.dll, oleaut32.dll, shell32.dll, mscoree.dll |
+
+---
+
+### Third-Party NuGet Packages Bundled
+
+| Package | Version | Purpose |
+|---|---|---|
+| Microsoft.Identity.Client (+Broker, Desktop, NativeInterop) | 4.84.2 | **MSAL — Azure AD / Entra ID authentication** |
+| Microsoft.Web.WebView2 | 1.0.2903.40 | Embedded Chromium browser |
+| Microsoft.Extensions.Hosting | 10.0.9 | Generic Host (hosted/background services) |
+| Microsoft.Extensions.Configuration.Json | 10.0.9 | JSON config file reading |
+| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.9 | Environment variable config |
+| Microsoft.Extensions.Configuration.UserSecrets | 10.0.9 | User secrets config |
+| Microsoft.Extensions.Logging (Console, Debug, EventLog, EventSource) | 10.0.9 | Logging framework |
+| Microsoft.Extensions.Diagnostics | 10.0.9 | Metrics/diagnostics |
+| Microsoft.Extensions.DependencyInjection | 10.0.9 | DI container |
+| System.Net.Http.WinHttpHandler | 10.0.9 | WinHTTP-based HTTP handler |
+
+---
+
+### Category 1: Keyboard/Mouse/Input APIs
+
+| API/Term | Found? |
+|---|---|
+| `GetLastInputInfo` / A / W | **NOT FOUND** |
+| `GetCursorPos` | **NOT FOUND** |
+| `GetAsyncKeyState` / `GetKeyState` | **NOT FOUND** |
+| `SetWindowsHookEx` / `UnhookWindowsHookEx` / `CallNextHookEx` | **NOT FOUND** |
+| `WH_KEYBOARD_LL` / `WH_MOUSE_LL` | **NOT FOUND** |
+| `RegisterRawInputDevices` / `GetRawInputData` | **NOT FOUND** |
+| `Windows.UI.Input` / `Windows.Devices.Input` | **NOT FOUND** |
+| `keyboard` (as standalone term) | **NOT FOUND** |
+| `mouse` (binary match only) | Not in extractable strings — likely fragment in compressed data |
+
+**Classification: UNKNOWN** — No input monitoring APIs found in readable portions.
+
+---
+
+### Category 2: Desktop/Window State APIs
+
+| API/Term | Found? |
+|---|---|
+| `GetForegroundWindow` | **NOT FOUND** |
+| `GetWindowText` | **NOT FOUND** |
+| `GetWindowThreadProcessId` | **NOT FOUND** |
+| `foreground` (as term) | **NOT FOUND** |
+
+**Classification: UNKNOWN**
+
+---
+
+### Category 3: UI Automation
+
+| Library/API | Found? | Context |
+|---|---|---|
+| `UIAutomationClient.dll` | **FOUND** | Bundled as an assembly |
+| `UIAutomationProvider.dll` | **FOUND** | Bundled as an assembly |
+| `UIAutomationTypes.dll` | **FOUND** | Bundled + localized resources for 12 languages |
+| `UIAutomationClientSideProviders.dll` | **FOUND** | Bundled + localized resources |
+| `AutomationElement` | **NOT FOUND** | |
+| `AutomationFocusChanged` | **NOT FOUND** | |
+| `System.Windows.Automation` | **NOT FOUND** | |
+
+**Classification: POSSIBLE** — UIAutomation DLLs are bundled, but these are **standard WPF dependencies** (WPF uses UIAutomation for its accessibility layer). No application-level UIAutomation API calls (`AutomationElement`, `FocusChangedEvent`, etc.) were found. Their presence alone is NOT evidence of activity monitoring.
+
+---
+
+### Category 4: Session State (Lock/Unlock/Logon/Logoff)
+
+| API/Term | Found? |
+|---|---|
+| `WTSRegisterSessionNotification` | **NOT FOUND** |
+| `SessionSwitch` / `SessionLock` / `SessionUnlock` | **NOT FOUND** |
+| `lock screen` / `unlock screen` / `workstation lock` | **NOT FOUND** |
+| `logon` / `logoff` | **NOT FOUND** |
+
+**Classification: UNKNOWN**
+
+---
+
+### Category 5: Process/Application Monitoring
+
+| API/Term | Found? |
+|---|---|
+| `Process.GetProcesses` | **NOT FOUND** |
+| `foreground process` | **NOT FOUND** |
+| `ActiveWindow` / `ForegroundApp` | **NOT FOUND** |
+| `System.Diagnostics.Process.dll` | Bundled (standard .NET library) |
+
+**Classification: UNKNOWN** — `System.Diagnostics.Process.dll` is bundled (could inspect running processes), but no evidence of it being used for monitoring.
+
+---
+
+### Category 6: Idle/Activity Terms
+
+| Term | Found? |
+|---|---|
+| `idle` | **NOT FOUND** (in entire 78MB binary) |
+| `Idle` | **NOT FOUND** |
+| `Inactivity` | **NOT FOUND** |
+| `UserActivity` / `ActivityTracker` / `IdleDetect` / `InputMonitor` | **NOT FOUND** |
+| `Heartbeat` | **NOT FOUND** |
+| `active` | Only `ACTIVE` (single instance, no context) |
+| `away` | Binary fragment match only, not an extractable string |
+
+**Classification: UNKNOWN**
+
+---
+
+### Category 7: Networking Capability
+
+| Library | Found? | Purpose |
+|---|---|---|
+| `System.Net.Http.dll` | **BUNDLED** | HTTP/HTTPS client |
+| `System.Net.Http.WinHttpHandler.dll` | **BUNDLED** | Windows native HTTP handler |
+| `System.Net.WebSockets.dll` + Client | **BUNDLED** | WebSocket communication |
+| `System.Net.Sockets.dll` | **BUNDLED** | Raw TCP/UDP sockets |
+| `System.Net.Security.dll` | **BUNDLED** | TLS/SSL |
+| MSAL (Microsoft.Identity.Client) | **BUNDLED** | Azure AD/Entra ID auth for API calls |
+
+**Classification: CONFIRMED** — TimeScope.exe has full HTTP/HTTPS, WebSocket, and authenticated networking capability. It can communicate with remote servers using Azure AD-secured APIs.
+
+---
+
+### Answers to Specific Questions
+
+**A. Does TimeScope.exe have the capability to observe user input or desktop activity?**
+
+> **POSSIBLE.** It bundles `System.Runtime.InteropServices.dll` (P/Invoke to call any Win32 API), `UIAutomationClient.dll`, and `Microsoft.Windows.SDK.NET.dll` (WinRT projections) — all of which *could* be used for input/activity observation. However, **no specific monitoring API calls** were found in the readable portions of the binary. The application assembly `TimeScope.dll` is compressed, making its actual P/Invoke declarations and API calls invisible to string scanning. The capability exists in the bundled libraries, but **use cannot be confirmed or denied**.
+
+**B. Does it have the capability to identify the active/foreground application?**
+
+> **POSSIBLE.** UIAutomation and Windows SDK projections could identify foreground windows. `System.Diagnostics.Process.dll` could enumerate processes. But no specific APIs (`GetForegroundWindow`, `AutomationFocusChanged`, `GetWindowText`) were found. Same compression caveat applies.
+
+**C. Does it have the capability to detect idle, lock, or unlock state?**
+
+> **UNKNOWN.** No evidence whatsoever — the word "idle" does not appear anywhere in the 78MB binary (even in the uncompressed CLR runtime portions). No session notification APIs, no lock/unlock terms. If this logic exists, it is entirely within the compressed `TimeScope.dll`.
+
+**D. Does it have networking capability suitable for reporting activity/status?**
+
+> **CONFIRMED.** Full HTTP/HTTPS (with WinHttpHandler), WebSocket, raw sockets, and MSAL-authenticated API access are all present. TimeScope.exe is definitively capable of sending data to remote servers with Azure AD authentication.
+
+**E. Is there evidence that Timescope's "Active" state simply means "Windows is awake"?**
+
+> **UNKNOWN.** No power-state APIs (`SetThreadExecutionState`, `GetSystemPowerStatus`) and no terms like "idle", "sleep state", or "awake" were found. There is **no evidence** about how "Active" is defined. The compression of the application code prevents determining this through static analysis.
+
+---
+
+### Summary
+
+Both `TimeScope.exe` and `TSSvc.exe` are compressed .NET single-file bundles. **All application logic is stored compressed inside the EXEs**, making static string analysis unable to reveal how the application determines Active/Idle/Away status.
+
+What we **can** confirm:
+- TimeScope.exe has **full networking capability** (HTTP, WebSockets, MSAL auth)
+- TSSvc.exe has **no networking** (communicates with TimeScope.exe via named pipes)
+- UIAutomation libraries are present but are **standard WPF dependencies**
+- **No activity-monitoring Win32 API names** appear anywhere in the readable portions of either binary
+- The word **"idle" does not appear** in either binary's readable strings
+
+To go further would require decompressing the .NET single-file bundle to extract `TimeScope.dll` and `TSSvc.dll`, then inspecting their IL metadata — which is still a read-only operation but requires a .NET bundle extraction tool (e.g., `dotnet-ilspy`, `ILSpy`, or `dnSpy`).
+
+Starting: *Run read-only inspection commands from Sixth-base-data.txt* (1/2)
