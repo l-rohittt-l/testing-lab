@@ -1,0 +1,44 @@
+Updated todo list
+
+Read 
+
+I'll check for existing .NET inspection/decompilation tools on the machine. All commands are read-only lookups. 
+
+Ran terminal command: Write-Host "=== 1. CHECK PATH: ilspy, ilspycmd, ildasm, dnspy, dotpeek ==="; @("ilspycmd","ILSpy","ildasm","dnSpy","dotPeek","dotPeek64","monodis","ilasm") | ForEach-Object { $r = Get-Command $_ -ErrorAction SilentlyContinue; if ($r) { Write-Host "FOUND: $_ -> $($r.Source)" } else { Write-Host "NOT FOUND: $_" } }; Write-Host "`n=== 2. CHECK .NET GLOBAL TOOLS ==="; dotnet tool list -g 2>$null; Write-Host "`n=== 3. CHECK .NET SDK (ildasm ships with SDK) ==="; $sdkPath = (dotnet --list-sdks 2>$null); Write-Host $sdkPath; Write-Host "`n=== 4. SEARCH for ildasm.exe in .NET SDK folders ==="; Get-ChildItem "C:\Program Files\dotnet\sdk" -Recurse -Filter "ildasm.exe" -ErrorAction SilentlyContinue | Select-Object FullName
+
+Ran terminal command: Write-Host "=== 5. SEARCH ildasm in Program Files (broader) ==="; Get-ChildItem "C:\Program Files" -Recurse -Filter "ildasm.exe" -ErrorAction SilentlyContinue | Select-Object FullName; Get-ChildItem "C:\Program Files (x86)" -Recurse -Filter "ildasm.exe" -ErrorAction SilentlyContinue | Select-Object FullName; Write-Host "`n=== 6. SEARCH for ILSpy, dnSpy, dotPeek anywhere ==="; @("ILSpy.exe","dnSpy.exe","dotPeek*.exe","JustDecompile.exe","Reflector.exe") | ForEach-Object { $found = Get-ChildItem "C:\Program Files","C:\Program Files (x86)","$env:LOCALAPPDATA","$env:APPDATA","$env:USERPROFILE\Desktop","$env:USERPROFILE\Downloads" -Recurse -Filter $_ -ErrorAction SilentlyContinue 2>$null; if ($found) { $found | ForEach-Object { Write-Host "FOUND: $($_.FullName)" } } else { Write-Host "NOT FOUND: $_" } }
+
+Ran terminal command: Write-Host "=== 7. CHECK Visual Studio (ships ildasm) ==="; $vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"; if (Test-Path $vsWhere) { $vsPath = & $vsWhere -latest -property installationPath 2>$null; Write-Host "VS install: $vsPath"; if ($vsPath) { Get-ChildItem $vsPath -Recurse -Filter "ildasm.exe" -ErrorAction SilentlyContinue | Select-Object FullName } } else { Write-Host "Visual Studio not installed (no vswhere)" }; Write-Host "`n=== 8. CHECK dotnet-dump / dotnet-sos / dotnet-trace (diagnostic tools) ==="; @("dotnet-dump","dotnet-sos","dotnet-trace","dotnet-counters","dotnet-gcdump") | ForEach-Object { $r = Get-Command $_ -ErrorAction SilentlyContinue; if ($r) { Write-Host "FOUND: $_ -> $($r.Source)" } else { Write-Host "NOT FOUND: $_" } }; Write-Host "`n=== 9. CHECK: Can 'dotnet' itself inspect assemblies? ==="; dotnet --version
+
+Ran terminal command: Write-Host "=== 10. CHECK .NET SDK built-in tools ==="; Get-ChildItem "C:\Program Files\dotnet" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'ildasm|ilspy|decompil|disassem|inspect|metadata' } | Select-Object FullName; Write-Host "`n=== 11. CHECK NuGet global packages cache for ILSpy/ICSharpCode ==="; Get-ChildItem "$env:USERPROFILE\.nuget\packages" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'ilspy|icsharpcode|decompil|ildasm|ilasm|cecil|dnlib|mono.cecil' } | Select-Object Name; Write-Host "`n=== 12. CHECK .NET global tools folder ==="; Get-ChildItem "$env:USERPROFILE\.dotnet\tools" -ErrorAction SilentlyContinue | Select-Object Name
+Completed with input: Write-Host "=== 10. CHECK .NET SDK built-in tools ==="; Get-ChildItem "C:\Program Files\dotnet" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'ildasm|ilspy|decompil|disassem|inspect|metadata' } | Select-Object FullName; Write-Host "`n=== 11. CHECK NuGet global packages cache for ILSpy/ICSharpCode ==="; Get-ChildItem "$env:USERPROFILE\.nuget\packages" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'ilspy|icsharpcode|decompil|ildasm|ilasm|cecil|dnlib|mono.cecil' } | Select-Object Name; Write-Host "`n=== 12. CHECK .NET global tools folder ==="; Get-ChildItem "$env:USERPROFILE\.dotnet\tools" -ErrorAction SilentlyContinue | Select-Object Name
+
+---
+
+## Result: No .NET Decompilation/Inspection Tool Found
+
+**STOP — as instructed.**
+
+I checked every common location for a pre-installed .NET assembly inspection tool:
+
+| Tool | Status |
+|---|---|
+| `ildasm.exe` | **NOT FOUND** (not in SDK, no Visual Studio installed) |
+| `ilspycmd` (.NET global tool) | **NOT FOUND** |
+| ILSpy (standalone GUI) | **NOT FOUND** |
+| dnSpy | **NOT FOUND** |
+| JetBrains dotPeek | **NOT FOUND** |
+| Telerik JustDecompile | **NOT FOUND** |
+| Red Gate .NET Reflector | **NOT FOUND** |
+| `dotnet-dump` / `dotnet-trace` / other .NET diagnostic tools | **NOT FOUND** |
+| NuGet cache (ICSharpCode, Mono.Cecil, dnlib) | **Empty** |
+| .NET global tools folder | **Empty** |
+| Visual Studio | **NOT INSTALLED** |
+
+**What IS installed:**
+- .NET SDK 10.0.204 and 10.0.111 (at `C:\Program Files\dotnet\sdk`)
+- These SDKs do **not** include `ildasm.exe` (it was removed from the SDK in .NET Core; it only ships with Visual Studio or as a separate NuGet package)
+
+**No suitable tool is already installed on this laptop to inspect the compressed .NET single-file bundles (TimeScope.dll / TSSvc.dll).**
+
+Added 1 todo
