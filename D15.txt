@@ -1,0 +1,24 @@
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+
+public class Keyboard {
+    [DllImport("user32.dll")]
+    public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+}
+"@
+
+$VK_CONTROL = 0x11
+$KEYEVENTF_KEYUP = 0x0002
+
+while ($true) {
+    # Press Ctrl
+    [Keyboard]::keybd_event($VK_CONTROL, 0, 0, [UIntPtr]::Zero)
+
+    # Release Ctrl
+    [Keyboard]::keybd_event($VK_CONTROL, 0, $KEYEVENTF_KEYUP, [UIntPtr]::Zero)
+
+    # Random delay between 30 seconds and 5 minutes
+    $randomSeconds = Get-Random -Minimum 30 -Maximum 301
+    Start-Sleep -Seconds $randomSeconds
+}
