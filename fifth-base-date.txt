@@ -1,0 +1,90 @@
+Updated todo list
+
+I'll now run the read-only inspection commands from `Forth-base-data.txt`. Each command only queries system metadata — none modify anything.
+
+**Command 1:** Querying the Windows Service Control Manager for any service whose binary path contains `TSSvc.exe`. This reads service registration data only. 
+
+Ran terminal command: Get-WmiObject Win32_Service | Where-Object { $_.PathName -like '*TSSvc*' } | Select-Object Name, DisplayName, Description, State, StartMode, PathName, StartName | Format-List
+
+No service found with "TSSvc" in the path. Let me broaden the search to check for any Wipro/TimeScope-related services. 
+
+Ran terminal command: Get-WmiObject Win32_Service | Where-Object { $_.PathName -like '*Wipro*' -or $_.PathName -like '*TimeScope*' -or $_.DisplayName -like '*TimeScope*' -or $_.Name -like '*TimeScope*' -or $_.Name -like '*TSSvc*' } | Select-Object Name, DisplayName, Description, State, StartMode, PathName, StartName | Format-List
+
+No Wipro/TimeScope service found at all. Let me now check if the processes are running, and also get the file metadata.
+
+**Command 2:** Querying the process table for running TimeScope/TSSvc processes (read-only).
+**Command 3:** Reading embedded PE version-info from both EXEs (read-only file metadata read). 
+
+Ran terminal command: Get-Process -Name "TimeScope","TSSvc" -ErrorAction SilentlyContinue | Select-Object Name, Id, Path, StartTime | Format-Table -AutoSize
+
+Ran terminal command: @("C:\Program Files\Wipro\TimeScope\TimeScope.exe", "C:\Program Files\Wipro\TimeScope\TSSvc.exe") | ForEach-Object { $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($_); [PSCustomObject]@{ FileName = Split-Path $_ -Leaf; ProductName = $vi.ProductName; CompanyName = $vi.CompanyName; FileVersion = $vi.FileVersion; ProductVersion = $vi.ProductVersion } } | Format-Table -AutoSize
+
+Ran terminal command: @("C:\Program Files\Wipro\TimeScope\TimeScope.exe", "C:\Program Files\Wipro\TimeScope\TSSvc.exe") | ForEach-Object { $sig = Get-AuthenticodeSignature $_; [PSCustomObject]@{ FileName = Split-Path $_ -Leaf; Status = $sig.Status; Signer = $sig.SignerCertificate.Subject; Issuer = $sig.SignerCertificate.Issuer } } | Format-List
+
+Let me get the full signer certificate subject since it appeared blank: 
+
+Ran terminal command: @("C:\Program Files\Wipro\TimeScope\TimeScope.exe", "C:\Program Files\Wipro\TimeScope\TSSvc.exe") | ForEach-Object { $sig = Get-AuthenticodeSignature $_; [PSCustomObject]@{ FileName = Split-Path $_ -Leaf; Status = $sig.Status; SignerSubject = if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{"(no signer cert)"}; Issuer = if($sig.SignerCertificate){$sig.SignerCertificate.Issuer}else{"(no issuer)"}; Thumbprint = if($sig.SignerCertificate){$sig.SignerCertificate.Thumbprint}else{"N/A"} } } | Format-List
+
+Ran terminal command: Get-Process -Name "TimeScope","TSSvc" -ErrorAction SilentlyContinue | Select-Object Name, Id, @{N='StartTime';E={$_.StartTime.ToString('yyyy-MM-dd HH:mm:ss')}} | Format-Table -AutoSize
+
+All data collected. Here is the full report:
+
+---
+
+## Read-Only Inspection Report — Timescope Service & Process Status
+
+All queries below were strictly read-only (WMI service queries, process-table reads, PE metadata reads, Authenticode verification). Nothing was modified.
+
+---
+
+### 1. Is TSSvc.exe Registered as a Windows Service?
+
+**No.** No Windows service exists whose executable path, name, or display name matches `TSSvc`, `TimeScope`, or `Wipro`. TSSvc.exe is **not a traditional Windows service**. It runs as a regular user-mode process, likely launched by `TimeScope.exe` or by a login trigger (Startup folder, Run registry key, or scheduled task).
+
+---
+
+### 2–8. Service Details
+
+Not applicable — no service registration found.
+
+---
+
+### 9–10. Running Processes & PIDs
+
+| Process | Running? | PID | Path | Started |
+|---|---|---|---|---|
+| **TimeScope.exe** | Yes | **10324** | `C:\Program Files\Wipro\TimeScope\TimeScope.exe` | 2026-08-24 07:34:58 |
+| **TSSvc.exe** | Yes | **29776** | `C:\Program Files\Wipro\TimeScope\TSSvc.exe` | 2026-08-24 07:35:13 |
+
+Both are running. `TimeScope.exe` started ~15 seconds before `TSSvc.exe`, which suggests **TimeScope.exe launches TSSvc.exe** as a child/companion process.
+
+---
+
+### File Metadata
+
+| Property | TimeScope.exe | TSSvc.exe |
+|---|---|---|
+| **Product Name** | TimeScope | TSSvc |
+| **Company** | TimeScope | TSSvc |
+| **File Version** | 2.1.26228.1 | 2.1.26228.1 |
+| **Product Version** | 2.1.26228.1+55022e98a8ec879a… | 2.1.26228.1+55022e98a8ec879a… |
+| **Signature Status** | **Valid** | **Valid** |
+| **Issuer** | CN=Wipro Limited Issuing CA 01, DC=wipro, DC=com | CN=Wipro Limited Issuing CA 01, DC=wipro, DC=com |
+| **Certificate Thumbprint** | E37CD2C8E94C9119C63C093AF830D2D13653679F | E37CD2C8E94C9119C63C093AF830D2D13653679F |
+
+**Key observations:**
+- Both EXEs are **version 2.1.26228.1**, built from the same Git commit (`55022e98a8ec…`).
+- Both are **digitally signed** with a valid **Wipro internal code-signing certificate** (issued by Wipro Limited Issuing CA 01). The signer Subject field is empty, which is typical for enterprise internal certificates that use Subject Alternative Names.
+- Both share the **same signing certificate** (identical thumbprint).
+- The "Company" metadata is set to the product name rather than "Wipro Limited", indicating these are internal tools without polished external branding.
+
+---
+
+### Architecture Summary So Far
+
+- **TimeScope.exe** — Main WPF GUI application (.NET Core 3+/5+), uses WebView2 and MSAL authentication. Likely the user-facing tray/window app.
+- **TSSvc.exe** — Companion background process (not a Windows service). Launched by TimeScope.exe ~15s after startup. Likely the **activity monitor** that tracks keyboard/mouse idle, foreground windows, and screen lock state.
+- **No local configuration or log files** in the install directory.
+- **Not a Windows service** — both run as user-mode processes under the logged-in user's session.
+
+Created 2 todos
